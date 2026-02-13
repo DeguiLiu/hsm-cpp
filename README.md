@@ -104,7 +104,11 @@ State& AddInternalTransition(uint32_t event_id, GuardFn guard, ActionFn action);
 const char* name() const noexcept;
 State* parent() const noexcept;
 bool has_parent() const noexcept;
+bool has_entry_action() const noexcept;
+bool has_exit_action() const noexcept;
+bool has_default_handler() const noexcept;
 uint8_t depth() const noexcept;
+size_t transition_count() const noexcept;
 ```
 
 ### StateMachine\<Context\>
@@ -118,7 +122,14 @@ bool IsInState(const StateType& state) const noexcept;
 
 StateType& current_state() const noexcept;
 const char* current_state_name() const noexcept;
+StateType& initial_state() const noexcept;
+StateType* previous_state() const noexcept;      // nullptr before first transition
 Context& context() noexcept;
+
+// Statistics
+uint32_t dispatch_count() const noexcept;         // total Dispatch() calls
+uint32_t transition_count() const noexcept;       // total state transitions
+uint32_t unhandled_count() const noexcept;        // total unhandled events
 
 void set_unhandled_event_handler(UnhandledEventFn fn) noexcept;
 ```

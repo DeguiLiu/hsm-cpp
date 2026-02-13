@@ -28,7 +28,6 @@
 #include <cstdint>
 
 #include <functional>
-#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -43,7 +42,8 @@ namespace hsm {
  * @brief Event class - simple value type.
  *
  * Events are identified by a uint32_t ID. They are lightweight value types
- * intended to be passed by const reference.
+ * intended to be passed by const reference. Event-specific data should be
+ * passed through the Context object (template parameter of State/StateMachine).
  */
 class Event final {
  public:
@@ -215,6 +215,12 @@ class State final {
     return default_event_handler_ != nullptr;
   }
 
+  /** @brief Check if this state has an entry action. */
+  bool has_entry_action() const noexcept { return entry_action_ != nullptr; }
+
+  /** @brief Check if this state has an exit action. */
+  bool has_exit_action() const noexcept { return exit_action_ != nullptr; }
+
   /**
    * @brief Get the depth of this state in the hierarchy.
    * @return Depth count (1 for root, 2 for child of root, etc.)
@@ -229,6 +235,9 @@ class State final {
     }
     return d;
   }
+
+  /** @brief Get the number of transitions configured on this state. */
+  size_t transition_count() const noexcept { return transitions_.size(); }
 
   // --- Internal API (used by StateMachine) ---
 
@@ -320,9 +329,13 @@ class StateMachine final {
   explicit StateMachine(StateType& initial_state, Context& context,
                         uint32_t max_depth = 16U)
       : current_state_(&initial_state),
+        previous_state_(nullptr),
         initial_state_(&initial_state),
         context_(context),
-        max_depth_(max_depth) {
+        max_depth_(max_depth),
+        dispatch_count_(0U),
+        transition_count_(0U),
+        unhandled_count_(0U) {
     entry_path_.reserve(max_depth);
     EnterInitialState();
   }
@@ -341,6 +354,8 @@ class StateMachine final {
    * @return true if the event was handled, false otherwise.
    */
   bool Dispatch(const Event& event) noexcept {
+    ++dispatch_count_;
+
     // Phase 1: Bubble up through hierarchy - try specific transitions
     for (StateType* s = current_state_; s != nullptr; s = s->parent()) {
       const typename StateType::Transition* t =
@@ -359,6 +374,7 @@ class StateMachine final {
     }
 
     // Phase 3: Unhandled
+    ++unhandled_count_;
     if (unhandled_event_fn_ != nullptr) {
       unhandled_event_fn_(context_, event);
     }
@@ -392,11 +408,26 @@ class StateMachine final {
     return current_state_->name();
   }
 
+  /** @brief Get initial state reference. */
+  StateType& initial_state() const noexcept { return *initial_state_; }
+
+  /** @brief Get previous state pointer, nullptr before first transition. */
+  StateType* previous_state() const noexcept { return previous_state_; }
+
   /** @brief Get mutable context reference. */
   Context& context() noexcept { return context_; }
 
   /** @brief Get const context reference. */
   const Context& context() const noexcept { return context_; }
+
+  /** @brief Get total number of Dispatch() calls. */
+  uint32_t dispatch_count() const noexcept { return dispatch_count_; }
+
+  /** @brief Get total number of state transitions executed. */
+  uint32_t transition_count() const noexcept { return transition_count_; }
+
+  /** @brief Get total number of unhandled events. */
+  uint32_t unhandled_count() const noexcept { return unhandled_count_; }
 
   // --- Mutator (set_xxx) ---
 
@@ -434,6 +465,8 @@ class StateMachine final {
 
   void TransitionTo(StateType& target, const Event* event) noexcept {
     StateType* source = current_state_;
+    previous_state_ = source;
+    ++transition_count_;
 
     // Self-transition
     if (source == &target) {
@@ -503,11 +536,15 @@ class StateMachine final {
   }
 
   StateType* current_state_;
+  StateType* previous_state_;
   StateType* initial_state_;
   Context& context_;
   uint32_t max_depth_;
   std::vector<StateType*> entry_path_;
   UnhandledEventFn unhandled_event_fn_;
+  uint32_t dispatch_count_;
+  uint32_t transition_count_;
+  uint32_t unhandled_count_;
 };
 
 }  // namespace hsm

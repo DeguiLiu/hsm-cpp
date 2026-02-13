@@ -12,6 +12,9 @@ TEST_CASE("State default construction", "[state]") {
   REQUIRE(s.parent() == nullptr);
   REQUIRE(s.has_parent() == false);
   REQUIRE(s.has_default_handler() == false);
+  REQUIRE(s.has_entry_action() == false);
+  REQUIRE(s.has_exit_action() == false);
+  REQUIRE(s.transition_count() == 0U);
 }
 
 TEST_CASE("State named construction", "[state]") {
@@ -86,4 +89,21 @@ TEST_CASE("State fluent API chaining", "[state]") {
 
   REQUIRE(&result == &s);
   REQUIRE(s.has_parent() == true);
+  REQUIRE(s.has_entry_action() == true);
+  REQUIRE(s.has_exit_action() == true);
+  REQUIRE(s.transition_count() == 1U);
+}
+
+TEST_CASE("State transition_count tracks additions", "[state]") {
+  hsm::State<TestCtx> s("S");
+  hsm::State<TestCtx> t1("T1");
+  hsm::State<TestCtx> t2("T2");
+
+  REQUIRE(s.transition_count() == 0U);
+  s.AddTransition(1, t1);
+  REQUIRE(s.transition_count() == 1U);
+  s.AddTransition(2, t2);
+  REQUIRE(s.transition_count() == 2U);
+  s.AddInternalTransition(3, [](TestCtx&, const hsm::Event&) {});
+  REQUIRE(s.transition_count() == 3U);
 }

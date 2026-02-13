@@ -133,3 +133,87 @@ TEST_CASE("Reset executes entry on initial state in HSM", "[edge]") {
   sm.Reset();
   REQUIRE(sm.current_state_name() == std::string("Child"));
 }
+
+TEST_CASE("StateMachine initial_state accessor", "[edge]") {
+  EdgeCtx ctx;
+  hsm::State<EdgeCtx> a("A");
+  hsm::State<EdgeCtx> b("B");
+  a.AddTransition(1, b);
+
+  hsm::StateMachine<EdgeCtx> sm(a, ctx);
+  REQUIRE(&sm.initial_state() == &a);
+
+  sm.Dispatch(hsm::Event(1));
+  // initial_state does not change after transition
+  REQUIRE(&sm.initial_state() == &a);
+}
+
+TEST_CASE("StateMachine previous_state tracking", "[edge]") {
+  EdgeCtx ctx;
+  hsm::State<EdgeCtx> a("A");
+  hsm::State<EdgeCtx> b("B");
+  hsm::State<EdgeCtx> c("C");
+  a.AddTransition(1, b);
+  b.AddTransition(2, c);
+
+  hsm::StateMachine<EdgeCtx> sm(a, ctx);
+  REQUIRE(sm.previous_state() == nullptr);
+
+  sm.Dispatch(hsm::Event(1));
+  REQUIRE(sm.previous_state() == &a);
+  REQUIRE(sm.current_state_name() == std::string("B"));
+
+  sm.Dispatch(hsm::Event(2));
+  REQUIRE(sm.previous_state() == &b);
+  REQUIRE(sm.current_state_name() == std::string("C"));
+}
+
+TEST_CASE("StateMachine dispatch_count", "[edge]") {
+  EdgeCtx ctx;
+  hsm::State<EdgeCtx> a("A");
+  hsm::State<EdgeCtx> b("B");
+  a.AddTransition(1, b);
+
+  hsm::StateMachine<EdgeCtx> sm(a, ctx);
+  REQUIRE(sm.dispatch_count() == 0U);
+
+  sm.Dispatch(hsm::Event(1));
+  REQUIRE(sm.dispatch_count() == 1U);
+
+  sm.Dispatch(hsm::Event(999));  // unhandled
+  REQUIRE(sm.dispatch_count() == 2U);
+}
+
+TEST_CASE("StateMachine transition_count", "[edge]") {
+  EdgeCtx ctx;
+  hsm::State<EdgeCtx> a("A");
+  hsm::State<EdgeCtx> b("B");
+  a.AddTransition(1, b);
+  b.AddTransition(2, a);
+
+  hsm::StateMachine<EdgeCtx> sm(a, ctx);
+  REQUIRE(sm.transition_count() == 0U);
+
+  sm.Dispatch(hsm::Event(1));  // A -> B
+  REQUIRE(sm.transition_count() == 1U);
+
+  sm.Dispatch(hsm::Event(2));  // B -> A
+  REQUIRE(sm.transition_count() == 2U);
+
+  sm.Dispatch(hsm::Event(999));  // unhandled, no transition
+  REQUIRE(sm.transition_count() == 2U);
+}
+
+TEST_CASE("StateMachine unhandled_count", "[edge]") {
+  EdgeCtx ctx;
+  hsm::State<EdgeCtx> a("A");
+
+  hsm::StateMachine<EdgeCtx> sm(a, ctx);
+  REQUIRE(sm.unhandled_count() == 0U);
+
+  sm.Dispatch(hsm::Event(999));
+  REQUIRE(sm.unhandled_count() == 1U);
+
+  sm.Dispatch(hsm::Event(888));
+  REQUIRE(sm.unhandled_count() == 2U);
+}

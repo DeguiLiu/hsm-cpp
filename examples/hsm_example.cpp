@@ -140,5 +140,34 @@ int main() {
   std::printf("IsInState(Idle): %s\n", sm.IsInState(idle) ? "Yes" : "No");
   std::printf("Current: %s\n", sm.current_state_name());
 
+  // --- Query & Statistics API Demo ---
+  std::printf("\n=== State Query API ===\n");
+  std::printf("idle.transition_count(): %zu\n", idle.transition_count());
+  std::printf("running.has_entry_action(): %s\n",
+              running.has_entry_action() ? "true" : "false");
+  std::printf("running.has_exit_action(): %s\n",
+              running.has_exit_action() ? "true" : "false");
+  std::printf("off.has_parent(): %s\n",
+              off.has_parent() ? "true" : "false");
+  std::printf("normal.has_parent(): %s (parent: %s)\n",
+              normal.has_parent() ? "true" : "false",
+              normal.parent()->name());
+  std::printf("normal.depth(): %u\n",
+              static_cast<unsigned>(normal.depth()));
+
+  std::printf("\n=== StateMachine Statistics ===\n");
+  std::printf("initial_state(): %s\n", sm.initial_state().name());
+  std::printf("previous_state(): %s\n",
+              sm.previous_state() != nullptr
+                  ? sm.previous_state()->name() : "(none)");
+  std::printf("dispatch_count(): %u\n", sm.dispatch_count());
+  std::printf("transition_count(): %u\n", sm.transition_count());
+  std::printf("unhandled_count(): %u\n", sm.unhandled_count());
+
+  // Trigger an unhandled event to demonstrate the counter
+  std::printf("\n=== Dispatch unhandled event (id=999) ===\n");
+  sm.Dispatch(hsm::Event(999U));
+  std::printf("unhandled_count(): %u\n", sm.unhandled_count());
+
   return 0;
 }
